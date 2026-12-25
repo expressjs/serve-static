@@ -188,12 +188,15 @@ function createRedirectDirectoryListener () {
     // get original URL
     var originalUrl = parseUrl.original(this.req)
 
+    // copy to avoid mutating cached parseurl object
+    var redirectUrl = Object.assign({}, originalUrl)
+
     // append trailing slash
-    originalUrl.path = null
-    originalUrl.pathname = collapseLeadingSlashes(originalUrl.pathname + '/')
+    redirectUrl.path = null
+    redirectUrl.pathname = collapseLeadingSlashes(originalUrl.pathname + '/')
 
     // reformat the URL
-    var loc = encodeUrl(url.format(originalUrl))
+    var loc = encodeUrl(url.format(redirectUrl))
     var doc = createHtmlDocument('Redirecting', 'Redirecting to ' + escapeHtml(loc))
 
     // send redirect response

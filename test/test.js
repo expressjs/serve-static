@@ -1,6 +1,7 @@
 
 var assert = require('assert')
 var http = require('http')
+var parseUrl = require('parseurl')
 var path = require('path')
 var request = require('supertest')
 var serveStatic = require('..')
@@ -518,6 +519,56 @@ describe('serveStatic()', function () {
       request(server)
         .get('/')
         .expect(404, done)
+    })
+
+    it('should not mutate parsed request URL on redirect', function (done) {
+      var capturedReq
+      var server = createServer(fixtures, null, function (req) {
+        capturedReq = req
+      })
+
+      request(server)
+        .get('/users?name=john')
+        .expect('Location', '/users/?name=john')
+        .expect(301)
+        .end(function (err) {
+          if (err) return done(err)
+
+          var parsed = parseUrl(capturedReq)
+          var parsedOriginal = parseUrl.original(capturedReq)
+
+          assert.strictEqual(parsed.path, '/users?name=john')
+          assert.strictEqual(parsed.pathname, '/users')
+          assert.strictEqual(parsed.search, '?name=john')
+          assert.strictEqual(parsedOriginal.path, '/users?name=john')
+          assert.strictEqual(parsedOriginal.pathname, '/users')
+          assert.strictEqual(parsedOriginal.search, '?name=john')
+          done()
+        })
+    })
+
+    it('should not mutate parsed originalUrl when mounted', function (done) {
+      var capturedReq
+      var server = createServer(fixtures, null, function (req) {
+        req.originalUrl = req.url
+        req.url = '/' + req.url.split('/').slice(2).join('/')
+        capturedReq = req
+      })
+
+      request(server)
+        .get('/static/users?name=john')
+        .expect('Location', '/static/users/?name=john')
+        .expect(301)
+        .end(function (err) {
+          if (err) return done(err)
+
+          var parsedOriginal = parseUrl.original(capturedReq)
+
+          assert.strictEqual(parsedOriginal.path, '/static/users?name=john')
+          assert.strictEqual(parsedOriginal.pathname, '/static/users')
+          assert.strictEqual(parsedOriginal.search, '?name=john')
+          done()
+        })
     })
 
     describe('when false', function () {
